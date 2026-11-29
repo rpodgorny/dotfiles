@@ -24,7 +24,7 @@
         "pulseaudio",
         "network",
         "disk",
-        "disk#/mnt/data",
+        //"disk#/mnt/data",
         "cpu",
         //"memory",
         "temperature",
@@ -122,9 +122,9 @@
         "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
         ///"format-alt": "{:%Y-%m-%d}"
     },
-    "disk#/mnt/data": {
-        "path": "/mnt/data"
-    },
+    //"disk#/mnt/data": {
+    //    "path": "/mnt/data",
+    //},
     "cpu": {
         "format": "  {usage}% {load}",
         "tooltip": false
