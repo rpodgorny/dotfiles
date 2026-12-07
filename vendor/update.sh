@@ -1,8 +1,14 @@
 #!/bin/bash
-# Download third-party repos listed in vendor/sources into vendor/<name>
+# Download the third-party repos listed below into vendor/<name>
 # and commit each one that changed, recording the upstream commit.
 # usage: vendor/update.sh [name...]   (no names = all)
 set -euo pipefail
+
+# name  github-repo  ref
+SOURCES="
+mattpocock-skills  mattpocock/skills  main
+playwright-cli  microsoft/playwright-cli  main
+"
 
 cd "$(dirname "$0")/.."
 
@@ -43,9 +49,9 @@ while read -r name repo ref; do
     fi
     found=1
     update "$name" "$repo" "$ref"
-done < vendor/sources
+done <<< "$SOURCES"
 
 if (( ! found )); then
-    echo "error: no matching source in vendor/sources: $*" >&2
+    echo "error: no matching source in $0: $*" >&2
     exit 1
 fi
