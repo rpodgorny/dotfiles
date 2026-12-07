@@ -89,7 +89,7 @@ def main():
        "~/.config/fish/functions/__fish_print_hostnames.fish")
 
     # agent skills: own ones from dotfiles/skills, third-party ones from
-    # vendor/ (downloaded by vendor/update.sh)
+    # skills_vendor/ (downloaded by skills_vendor/update.sh)
     for name in ["alza-cz-navigation", "bazos-cz-navigation",
                  "booking-com-navigation", "changelog", "kernel-upstreaming",
                  "mironet-cz-navigation", "release", "zbozi-cz-navigation"]:
@@ -123,7 +123,7 @@ def main():
         "writing-for-agents": f"{mp}/productivity/writing-for-agents",
         "playwright-cli": "playwright-cli/skills/playwright-cli",
     }.items():
-        do(f"../../dotfiles/vendor/{path}", f"~/.claude/skills/{name}")
+        do(f"../../dotfiles/skills_vendor/{path}", f"~/.claude/skills/{name}")
 
 
 if __name__ == "__main__":
