@@ -35,7 +35,7 @@ skills=(
 
 for dest in ~/.claude/skills ~/.agents/skills; do
     mkdir -p "$dest"
-    find "$dest" -maxdepth 1 -xtype l -lname "$src/*" -delete
+    find "$dest" -maxdepth 1 -xtype l -lname "$src/*" -printf "removed %p\n" -delete
     for skill in "${skills[@]}"; do
         name=$(basename "$skill")
         if [[ ! -f $skill/SKILL.md ]]; then
@@ -46,6 +46,6 @@ for dest in ~/.claude/skills ~/.agents/skills; do
             echo "error: $dest/$name exists and is not a symlink" >&2
             exit 1
         fi
-        ln -sfn "$src/$skill" "$dest/$name"
+        ln -sfnv "$src/$skill" "$dest/$name"
     done
 done

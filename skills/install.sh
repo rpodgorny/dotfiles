@@ -8,13 +8,13 @@ src=$(pwd)
 
 for dest in ~/.claude/skills ~/.agents/skills; do
     mkdir -p "$dest"
-    find "$dest" -maxdepth 1 -xtype l -lname "$src/*" -delete
+    find "$dest" -maxdepth 1 -xtype l -lname "$src/*" -printf "removed %p\n" -delete
     for skill_md in */SKILL.md; do
         name=${skill_md%/SKILL.md}
         if [[ -e $dest/$name && ! -L $dest/$name ]]; then
             echo "error: $dest/$name exists and is not a symlink" >&2
             exit 1
         fi
-        ln -sfn "$src/$name" "$dest/$name"
+        ln -sfnv "$src/$name" "$dest/$name"
     done
 done
