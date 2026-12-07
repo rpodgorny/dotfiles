@@ -88,42 +88,10 @@ def main():
     do("../../../dotfiles/__fish_print_hostnames.fish",
        "~/.config/fish/functions/__fish_print_hostnames.fish")
 
-    # agent skills: own ones from dotfiles/skills, third-party ones from
-    # skills_vendor/ (downloaded by skills_vendor/update.sh)
-    for name in ["alza-cz-navigation", "bazos-cz-navigation",
-                 "booking-com-navigation", "changelog", "kernel-upstreaming",
-                 "mironet-cz-navigation", "release", "zbozi-cz-navigation"]:
-        do(f"../../dotfiles/skills/{name}", f"~/.claude/skills/{name}")
-
-    mp = "mattpocock-skills/skills"
-    for name, path in {
-        "ask-matt": f"{mp}/engineering/ask-matt",
-        "code-review": f"{mp}/engineering/code-review",
-        "codebase-design": f"{mp}/engineering/codebase-design",
-        "diagnosing-bugs": f"{mp}/engineering/diagnosing-bugs",
-        "domain-modeling": f"{mp}/engineering/domain-modeling",
-        "grill-me": f"{mp}/productivity/grill-me",
-        "grill-with-docs": f"{mp}/engineering/grill-with-docs",
-        "grilling": f"{mp}/productivity/grilling",
-        "handoff": f"{mp}/productivity/handoff",
-        "implement": f"{mp}/engineering/implement",
-        "improve-codebase-architecture":
-            f"{mp}/engineering/improve-codebase-architecture",
-        "pr": f"{mp}/engineering/pr",
-        "prototype": f"{mp}/engineering/prototype",
-        "retro": f"{mp}/engineering/retro",
-        "setup-matt-pocock-skills": f"{mp}/engineering/setup-matt-pocock-skills",
-        "tdd": f"{mp}/engineering/tdd",
-        "teach": f"{mp}/productivity/teach",
-        "to-questionnaire": f"{mp}/productivity/to-questionnaire",
-        "to-tickets": f"{mp}/engineering/to-tickets",
-        "triage": f"{mp}/engineering/triage",
-        "wait-what": f"{mp}/productivity/wait-what",
-        "wayfinder": f"{mp}/engineering/wayfinder",
-        "writing-for-agents": f"{mp}/productivity/writing-for-agents",
-        "playwright-cli": "playwright-cli/skills/playwright-cli",
-    }.items():
-        do(f"../../dotfiles/skills_vendor/{path}", f"~/.claude/skills/{name}")
+    # agent skills, linked into ~/.claude/skills and ~/.agents/skills
+    subprocess.check_call([os.path.expanduser("~/dotfiles/skills/install.sh")])
+    subprocess.check_call(
+        [os.path.expanduser("~/dotfiles/skills_vendor/install.sh")])
 
 
 if __name__ == "__main__":
