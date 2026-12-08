@@ -1,12 +1,17 @@
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["curl_cffi", "beautifulsoup4"]
+# ///
 """Headless alza.cz reader. Prints JSON lines.
 
   alza.py search QUERY [--page N]   keyword search (may land on a category)
   alza.py list URL [--page N]       category listing, any sort URL from `sorts`
   alza.py product URL               product detail: JSON-LD plus the visible stock and warranty
 
-Run: uv run --with curl_cffi --with beautifulsoup4 python -I alza.py ...
+Run: uv run alza.py ...   (or pip install curl_cffi beautifulsoup4, then python3 -I alza.py ...)
 Alza sits behind a Cloudflare challenge; curl_cffi's Chrome TLS fingerprint passes it.
 """
+
 import argparse
 import json
 import re
@@ -47,22 +52,32 @@ def paged(url, page):
 def listing(url):
     final, soup = fetch(url)
     total = text(soup, "#lblNumberItem")
-    sorts = {a.get_text(strip=True): urljoin(final, a.get("data-seourl") or a["href"])
-             for a in soup.select("a.js-sort-item")}
+    sorts = {a.get_text(strip=True): urljoin(final, a.get("data-seourl") or a["href"]) for a in soup.select("a.js-sort-item")}
     print(json.dumps({"page_url": final, "total": czk(total), "sorts": sorts}, ensure_ascii=False))
     items = soup.select(".browsingitem")
     for it in items:
         name = it.select_one("a.name")
-        print(json.dumps({
-            "name": name.get_text(strip=True) if name else None,
-            "code": it.get("data-code"),
-            "price": czk(text(it, ".js-price-box__primary-price__value")),
-            "was": czk(text(it, ".ads-pb__original-price")),
-            "avail": text(it, ".avlVal"),
-            "url": urljoin(final, name["href"]).split("?")[0] if name else None,
-        }, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "name": name.get_text(strip=True) if name else None,
+                    "code": it.get("data-code"),
+                    "price": czk(text(it, ".js-price-box__primary-price__value")),
+                    "was": czk(text(it, ".ads-pb__original-price")),
+                    "avail": text(it, ".avlVal"),
+                    "url": urljoin(final, name["href"]).split("?")[0] if name else None,
+                },
+                ensure_ascii=False,
+            )
+        )
     if not items:
         sys.exit("alza: no .browsingitem on the page - layout changed or not a listing")
+
+
+def first_image(image):
+    """JSON-LD `image` is a list of ImageObjects ({"url": …}); a bare string is valid too."""
+    first = (image if isinstance(image, list) else [image])[0] if image else None
+    return first.get("url") if isinstance(first, dict) else first
 
 
 def product(url):
@@ -79,22 +94,28 @@ def product(url):
         # JSON-LD says InStock even on "Momentálně nedostupné" pages; the visible label is the truth.
         stock = text(soup, ".stcStock.avlVal")
         warranty = soup.find(string=re.compile(r"Záruka \d+ měsíc"))
-        print(json.dumps({
-            "name": d["name"],
-            "brand": (d.get("brand") or {}).get("name"),
-            "code": d.get("sku"),
-            "mpn": d.get("mpn"),
-            "gtin": d.get("gtin13"),
-            "price": spec.get("SalePrice", offer["price"]),
-            "regular": spec.get("RegularPrice"),
-            "avail": stock,
-            "ld_avail": offer["availability"].rsplit("/", 1)[-1],
-            "warranty_months": int(re.search(r"\d+", warranty)[0]) if warranty else None,
-            "rating": rating.get("ratingValue"),
-            "ratings": rating.get("ratingCount"),
-            "category": crumbs[1:] if crumbs else None,
-            "url": offer.get("url", url),
-        }, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "name": d["name"],
+                    "brand": (d.get("brand") or {}).get("name"),
+                    "code": d.get("sku"),
+                    "mpn": d.get("mpn"),
+                    "gtin": d.get("gtin13"),
+                    "price": spec.get("SalePrice", offer["price"]),
+                    "regular": spec.get("RegularPrice"),
+                    "avail": stock,
+                    "ld_avail": offer["availability"].rsplit("/", 1)[-1],
+                    "warranty_months": int(re.search(r"\d+", warranty)[0]) if warranty else None,
+                    "rating": rating.get("ratingValue"),
+                    "ratings": rating.get("ratingCount"),
+                    "category": crumbs[1:] if crumbs else None,
+                    "image": first_image(d.get("image")),
+                    "url": offer.get("url", url),
+                },
+                ensure_ascii=False,
+            )
+        )
         return
     sys.exit("alza: no Product JSON-LD on the page - throttled after a burst of requests (wait, retry slowly) or not a product page")
 

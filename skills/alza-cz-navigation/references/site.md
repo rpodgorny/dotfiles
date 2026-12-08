@@ -70,6 +70,10 @@ Prices and counts in the text use a no-break space (U+00A0) or a narrow no-break
   Použité, `avl4` Momentálně nedostupné (only these seen).
 - Unavailable products show a **Hlídat dostupnost** button instead of **Do košíku**.
 - Warranty: a text node "Záruka N měsíců" in `.moreInfo .item`.
+- An analytics push in the raw HTML (`{…"event":"view_item_detail"}`) carries one item
+  object: `item_price` (without VAT), `item_price_vat`, `item_alza_stock` (false = ships
+  from the supplier, matching "u dodavatele"), `item_brand`, `item_breadcrumb`.
+  `item_dropship` is true on in-stock items too, so it says nothing about stock.
 - Returned-stock variants are separate products: `-levne-` (Rozbaleno), `-sleva-` (Zánovní,
   order code `…_newish`, "Zboží nese drobné známky používání"), `-bazar-` (Použité, order
   code `…_closeout`).
@@ -78,6 +82,17 @@ Prices and counts in the text use a no-break space (U+00A0) or a narrow no-break
   Slow down to about 1.5 s per request.
 - The visible page also carries "Kód:" (order code), delivery promises ("Do půlnoci
   objednáš, ráno v AlzaBoxu máš"), and the upsell box "Doporučujeme přidat k nákupu".
+
+## Delivery estimate
+
+Verified 2026-12-03. The delivery date is filled in by JavaScript: a `fetch()` of the
+page does not contain it, so read it from a rendered tab.
+
+- Under the stock button, **Zjistit přesný termín doručení** opens a postcode (PSČ) form.
+- Once a postcode is entered, Alza keeps it for the browser session, and every product
+  page shows `<day> <date> u Vás (PSČ <psč>, <town>)` under the stock button. Tabs opened
+  before it was set need a reload.
+- Read it from the page text: `document.body.innerText.match(/.{0,40}u Vás \(PSČ[^)]*\)/)`.
 
 ## Czech terms
 
@@ -101,3 +116,5 @@ Prices and counts in the text use a no-break space (U+00A0) or a narrow no-break
 | Do košíku | Add to cart |
 | položek | items |
 | Kód | Order code |
+| Zjistit přesný termín doručení | Find the exact delivery date |
+| u Vás | at your place (delivery) |

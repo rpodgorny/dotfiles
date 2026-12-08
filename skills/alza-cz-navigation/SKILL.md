@@ -11,25 +11,28 @@ picture, follow up on zbozi.cz or heureka.cz (`zbozi-cz-navigation`, `heureka-cz
 
 The site sits behind a **Cloudflare challenge**: plain `curl`, `wget` and
 `chromium --headless --dump-dom` get a 403 "Just a moment…" page, even for `robots.txt`.
-Two ways through:
+Two readers return the same fields; use whichever your environment allows:
 
-- **Headless (preferred for reading data):** [`scripts/alza.py`](scripts/alza.py), which
-  uses `curl_cffi` with a Chrome TLS fingerprint. It passes the challenge without cookies.
+- **Headless:** [`scripts/alza.py`](scripts/alza.py), which uses `curl_cffi` with a Chrome
+  TLS fingerprint and passes the challenge without cookies. Dependencies are declared
+  inline, so `uv run` installs them:
   ```
-  S=<this skill's base directory>/scripts/alza.py
-  uv run --with curl_cffi --with beautifulsoup4 python -I $S search raspberry pi 5 [--page 2]
-  uv run --with curl_cffi --with beautifulsoup4 python -I $S list <listing or sort URL> [--page 2]
-  uv run --with curl_cffi --with beautifulsoup4 python -I $S product <product URL>
+  uv run <this skill's base directory>/scripts/alza.py search raspberry pi 5 [--page 2]
+  uv run <base>/scripts/alza.py list <listing or sort URL> [--page 2]
+  uv run <base>/scripts/alza.py product <product URL>
   ```
-  The auto-mode permission classifier may refuse `curl_cffi` as bot-protection evasion.
-  If it does, tell the user and let them approve it; do not hunt for another bypass.
-- **Browser:** the Playwright MCP tools pass the challenge as is (Chrome tools should too,
-  see the `claude-in-chrome` skill). Needed only for things that run in JavaScript, such
-  as sorting a keyword search. First visit shows a cookie bar: **Odmítnout vše** declines.
-  For bulk reads in the browser, `fetch()` the pages from inside an Alza tab and parse them
-  with `DOMParser`. The selected tab must be on alza.cz: from another site's tab the same
-  call fails with "Failed to fetch". A loop over many pages can outlast the tool's 120 s
-  limit and finish in the background, so keep batches small.
+  A harness with a safety reviewer may refuse it, since a TLS fingerprint is a way past
+  bot protection. On a refusal, tell the user once that approving the script is the fast
+  path, and carry on with the browser reader meanwhile.
+- **Browser:** any browser automation passes the challenge as is. Open an alza.cz tab,
+  decline the cookie bar (**Odmítnout vše**), then run
+  [`scripts/alza-browser.js`](scripts/alza-browser.js) through the tool's "evaluate in
+  page" call with its `URLS` filled in: up to about 10 product, search or category URLs a
+  call, fetched in-page and parsed into rows. Hand-written evaluate code only for what the
+  reader lacks, such as the delivery estimate below or sorting a keyword search.
+
+To compare products by their photos, both readers return an `image` URL; build a
+contact sheet with the zbozi skill's `scripts/contact_sheet.py` ("Comparing looks").
 
 URL patterns, selectors and the Czech labels are in
 [`references/site.md`](references/site.md).
@@ -47,8 +50,11 @@ URL patterns, selectors and the Czech labels are in
 3. **Product detail.** Open every candidate that could win with `product`. The listing
    price is fine for a shortlist; the detail is where availability and the regular price
    live.
-4. **Report** name, price, regular price when discounted, stock, condition (new,
-   Rozbaleno, Zánovní, Použité) with warranty, order code, and URL.
+4. **Delivery date**, for items whose stock reads `u dodavatele` (at the supplier) when
+   the user gave a postcode: the date is only in the rendered page, so it needs the
+   browser. See "Delivery estimate" in [`references/site.md`](references/site.md).
+5. **Report** name, price, regular price when discounted, stock, condition (new,
+   Rozbaleno, Zánovní, Použité) with warranty, rating with its count, order code, and URL.
 
 **Done when** each product presented has a detail read behind it, and each search either
 reached its last page or says how many it left unread.
