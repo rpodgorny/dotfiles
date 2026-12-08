@@ -1,17 +1,15 @@
 # bazos.cz site mechanics
 
-Observed on the live site, verified 2026-11-29. Re-check anything that stops behaving and
+Observed on the live site, verified 2026-12-08. Re-check anything that stops behaving and
 update this file when it moves.
 
 ## Access
 
 - Plain HTTP works: `curl` with or without a browser User-Agent gets the full page. No
   Cloudflare, no consent wall in the HTML, no cookies needed.
-- `robots.txt` (`User-agent: *`) disallows `/search.php` and any URL carrying `hledat=`,
-  `hlokalita=`, `humkreis`, `order=`, `cenaod=`, `cenado=`, `rubriky=`, plus the
-  phone/mail reveal endpoints (`ad-phone.php`, `ad-mail.php`, `idphone=`, `idmail=`).
-  Category listings (`/<category>/`, `/<category>/<offset>/`) and ad pages
-  (`/inzerat/...`) are allowed.
+- Search and every search parameter answer plain HTTP the same way. robots.txt is
+  ignored by the user's choice. The phone/mail reveal endpoints (`ad-phone.php`,
+  `ad-mail.php`, `idphone=`, `idmail=`) are left alone: contacting a seller is the user's.
 
 ## Sections and URLs
 
@@ -33,15 +31,17 @@ Each top-level section is its own subdomain: `auto`, `deti`, `dum`, `elektro`, `
   **drops `order=`** on the way. Build the section URL directly.
 - **`kitx=ano`** is what the search form adds on submit. It resets the offset: a page-2
   URL that carries it returns page 1. Leave it out of paging URLs.
-- Offsets step by 40. The first page has no offset segment.
+- Offsets step by 40. The first page has no offset segment. A page past the end answers
+  **404** on the section form, or an empty listing headed "Zobrazeno 41-40" on the
+  category form.
 - A deleted or expired ad answers **HTTP 410**.
 
 ## Search parameters
 
 | Param | Meaning |
 |---|---|
-| `hledat` | query; every word must match title or text |
-| `hlokalita` | postcode (`60200`) or town, the centre of the radius |
+| `hledat` | query; every word must match title or text. **Empty works**: the whole category, section or site, filtered by the other parameters |
+| `hlokalita` | postcode (`14900`, no space) or town, the centre of the radius; empty = whole country |
 | `humkreis` | radius in km around `hlokalita` (form default 25) |
 | `cenaod`, `cenado` | price range in Kč |
 | `order` | empty = newest first, `1` = cheapest, `2` = most expensive, `3` = most viewed |

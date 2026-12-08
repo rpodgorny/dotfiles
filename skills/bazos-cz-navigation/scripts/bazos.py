@@ -1,14 +1,15 @@
 """Headless bazos.cz reader. Prints JSON lines: a summary line, then one line per ad.
 
-  bazos.py search QUERY [--section S] [--category C] [--min N] [--max N]
-                        [--psc PSC --radius KM] [--sort cheapest|priciest|views] [--page N]
-  bazos.py list URL [--page N]      category or section listing, newest first
+  bazos.py search [QUERY] [--section S] [--category C] [--min N] [--max N]
+                          [--psc PSC --radius KM] [--sort newest|cheapest|priciest|views] [--page N]
+                                    QUERY may be empty: a category or section filtered
+                                    by place, price and sort alone
+  bazos.py list URL [--page N]      category or section listing, newest first, unfiltered
   bazos.py categories SECTION       the categories of one section (elektro, pc, ...)
   bazos.py ad URL                   one ad: price, date, place, views, description, photos
 
 Run: uv run --with beautifulsoup4 python -I bazos.py ...
-Bazos serves plain HTTP without a challenge. robots.txt disallows /search.php and every
-search parameter, so `search` is for a user's explicit request, a few pages at a time.
+Bazos serves plain HTTP without a challenge: search, its filters and sort included.
 """
 import argparse
 import json
@@ -33,6 +34,8 @@ def fetch(url):
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.geturl(), BeautifulSoup(r.read().decode("utf-8", "replace"), "html.parser")
     except urllib.error.HTTPError as e:
+        if e.code == 404 and re.search(r"/\d+/(\?|$)", url):
+            sys.exit(f"bazos: HTTP 404, page past the last one: {url}")
         if e.code == 410:
             sys.exit(f"bazos: HTTP 410, the ad was deleted or expired: {url}")
         sys.exit(f"bazos: HTTP {e.code} for {url}")
@@ -99,6 +102,8 @@ def listing(url):
             "id": (re.search(r"/inzerat/(\d+)/", href) or [None, None])[1],
             "url": href,
         }, ensure_ascii=False))
+    if not items and total and m and int(m[1]) > total:
+        sys.exit(f"bazos: page past the last one ({total} ads, {-(-total // PER_PAGE)} pages)")
     if not items and total != 0:
         sys.exit("bazos: no div.inzeraty on the page - layout changed or not a listing")
 
@@ -186,12 +191,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("search")
-    s.add_argument("query", nargs="+")
+    s.add_argument("query", nargs="*", help="words that must all match; empty = everything in scope")
     s.add_argument("--section", help="subdomain: elektro, pc, mobil, dum, auto, ...")
     s.add_argument("--category", help="category slug inside --section, e.g. vysavace")
     s.add_argument("--min", type=int)
     s.add_argument("--max", type=int)
-    s.add_argument("--psc", help="postcode to search around, e.g. 60200")
+    s.add_argument("--psc", help="postcode or town to search around, e.g. 14900")
     s.add_argument("--radius", type=int, default=25, help="km around --psc (default 25)")
     s.add_argument("--sort", choices=list(SORTS), default="newest")
     s.add_argument("--page", type=int, default=1)

@@ -20,26 +20,21 @@ S=<this skill's base directory>/scripts/bazos.py
 uv run --with beautifulsoup4 python -I $S categories elektro
 uv run --with beautifulsoup4 python -I $S list https://elektro.bazos.cz/vysavace/ [--page 2]
 uv run --with beautifulsoup4 python -I $S search roborock qrevo [--section elektro] [--category vysavace] \
-    [--min 3000] [--max 9000] [--psc 60200 --radius 25] [--sort newest|cheapest|priciest|views] [--page 2]
+    [--min 3000] [--max 9000] [--psc 14900 --radius 25] [--sort newest|cheapest|priciest|views] [--page 2]
+uv run --with beautifulsoup4 python -I $S search --section elektro --category vysavace --psc 14900 --radius 10 --max 3000
 uv run --with beautifulsoup4 python -I $S ad <ad URL>
 ```
 Every command prints a summary line (`total`, `pages`) and then one JSON line per ad.
+`search` with no words is the category (or section, or the whole site) filtered by
+place, price and sort alone; `list` is the same category unfiltered, newest first.
 
 URL patterns, parameters, selectors and the Czech labels are in
 [`references/site.md`](references/site.md).
 
-## robots.txt
-
-Bazoš disallows `/search.php` and every search parameter (`hledat=`, `cenaod=`,
-`hlokalita=`, `order=` …) for all robots. Category listings and ad pages are allowed.
-So:
-
-- **Prefer `list`** on the matching category. It is allowed, and it is also where
-  newest-first browsing is cleanest.
-- Use **`search`** only when the user asked for a search, and keep it to the pages
-  needed: a few requests, one at a time, never a crawl.
-- Never fetch the phone or e-mail reveal endpoints. Give the user the ad link; contacting
-  the seller is theirs to do.
+The user has chosen to ignore robots.txt, so search and all its parameters are in
+scope. Fetch the pages the question needs, one at a time (the script spaces its runs by
+a second). Contacting the seller is the user's: give them the ad link and leave the
+phone and e-mail reveal endpoints alone.
 
 ## The pass
 
@@ -48,10 +43,10 @@ So:
    also tells you its section.
 2. **Search inside it.** `search` with `--section` and `--category`, plus `--min` and
    `--max` when the user gave a budget, and `--psc` with `--radius` when they want
-   pickup. The user's home is **PSČ 14900**: use `--psc 14900` when they say "near me",
-   "nearby" or "for pickup" without naming a place. For all of Prague use
-   `--psc 11000 --radius 20`. Read every page while `pages` is small (up to about 5); past that, narrow the
-   query or the price range instead of paging on.
+   pickup. The user's home is **PSČ 14900** (Praha-Háje): use `--psc 14900` when they
+   say "near me", "nearby" or "for pickup" without naming a place. For all of Prague use
+   `--psc 11000 --radius 20`. Read every page while `pages` is small (up to about 5);
+   past that, narrow the query, the radius or the price range instead of paging on.
 3. **Filter by reading.** Drop wanted ads (`Koupím` in the title), parts and accessories
    (`náhradní díly`, `příslušenství`, `nabíjecí stanice` alone), and other models that
    matched loosely. Do it on title plus `snippet`, not on price.
