@@ -64,8 +64,10 @@ has no user-visible changes, say so rather than manufacturing entries.
 
 ## 4. Write the entry
 
-**One line each.** If a single sentence isn't enough, the entry is trying to say too much — split it
-or cut it. The whole story is already in the commit message and the diff, and that is where
+**One change, one line.** If the sentence won't fit, the entry is trying to say too much — cut it
+to what the user notices, and check that every claim left in it still holds for the whole change.
+Two entries are for two independent changes; entries that only make sense together are one change.
+The whole story is already in the commit message and the diff, and that is where
 anyone who wants it will look. A changelog entry is a pointer into that history, not a retelling of it.
 
 **Say what changed, from the user's side.** The symptom, not the motivation, not the
