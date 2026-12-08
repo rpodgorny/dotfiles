@@ -1,6 +1,6 @@
 ---
 name: mironet-cz-navigation
-description: mironet.cz shopping — search and category listings, filter by brand, price, condition and store stock, page through them, and read product detail (sale vs earlier price, stock by store, warranty) in a browser. Use when the user names Mironet or mironet.cz, or asks what something costs or whether it is in stock at Mironet.
+description: mironet.cz shopping — search and category listings, filter by brand, price, condition and store stock, sort and page them, read stock per store and price history headless, and product detail (warranty) in a browser. Use when the user names Mironet or mironet.cz, or asks what something costs or whether it is in stock at Mironet.
 ---
 
 # mironet.cz
@@ -13,24 +13,31 @@ Alza, `alza-cz-navigation`.
 
 The site splits in two, and so does this skill:
 
-- **Listings are headless.** Search and category pages answer plain HTTP.
-  [`scripts/mironet.py`](scripts/mironet.py) needs only BeautifulSoup:
+- **Listings, stock and price history are headless.** Search and category pages, the
+  stock service the pages call (`sklad.mironet.cz`) and the price-history endpoint answer
+  plain HTTP. [`scripts/mironet.py`](scripts/mironet.py) needs only BeautifulSoup:
   ```
-  uv run --with beautifulsoup4 python -I <this skill's base directory>/scripts/mironet.py search raspberry pi 5 [--pages 3|all]
+  uv run --with beautifulsoup4 python -I <this skill's base directory>/scripts/mironet.py search raspberry pi 5 [--sort cheapest] [--stock] [--pages 3|all]
   uv run --with beautifulsoup4 python -I <base>/scripts/mironet.py filters <category URL>
   uv run --with beautifulsoup4 python -I <base>/scripts/mironet.py list <category URL> [--q sony] [--filter pn4293=SONY] \
-      [--filter "pn10658= Jen nové"] [--min 2000] [--max 6000] [--pages all] [--sort cheapest|priciest]
+      [--filter "pn10658= Jen nové"] [--min 2000] [--max 6000] [--pages all] \
+      [--sort top|cheapest|priciest|name|newest|discount] [--stock]
+  uv run --with beautifulsoup4 python -I <base>/scripts/mironet.py stores <order code>
+  uv run --with beautifulsoup4 python -I <base>/scripts/mironet.py history <product URL> [--days 30|180]
   ```
-  Each prints a summary line (`total`, `pages`; `search` adds the `categories` its hits
-  fall into), then one JSON line per product: name, code, price, `was` and `discount`
-  when discounted, condition, badges, image, URL. **No stock**: it is not in the HTML.
-- **Product detail and stock need a browser.** Product pages answer plain HTTP with a
-  "prove you are not a robot" check, and stock is filled in by JavaScript. Open the page
-  in browser automation (it loads normally there), decline the cookie bar (**Odmítnout
-  vše**), wait a second or two, then run
+  `search` and `list` print a summary line (`total`, `pages`; `search` adds the
+  `categories` its hits fall into), then one JSON line per product: name, code, price,
+  `was` and `discount` when discounted, condition, badges, image, URL, and with `--stock`
+  the `stock` and `stock_qty` lines and `sold_out`. `--sort` is the site's own sort, so
+  page 1 of `--sort cheapest` is the cheapest of the whole listing. `stores` prints one
+  line per store (`availability`: `1 ks - ihned`, `zítra`, `11. 12.`; `now` when it is
+  on the shelf); `history` a summary, then one `date`, `price` line per change.
+- **Product detail needs a browser.** Product pages answer plain HTTP with a "prove you
+  are not a robot" check; the script stops there and so does this skill headless. For
+  warranty, the sale note and P/N, open the page in browser automation (it loads normally
+  there), decline the cookie bar (**Odmítnout vše**), wait a second or two, then run
   [`scripts/mironet-browser.js`](scripts/mironet-browser.js) through the tool's
-  "evaluate in page" call. On a product page it returns the detail; on a listing, each
-  row with its stock lines. With playwright-cli:
+  "evaluate in page" call. With playwright-cli:
   `playwright-cli --raw eval "$(cat <base>/scripts/mironet-browser.js)"`.
 
 Pass the script path literally, one command per call: a shell variable or a loop around
@@ -47,26 +54,29 @@ URL patterns, the filter parameters, selectors, stock wording and the Czech labe
    `--filter` for brand or condition (`filters` prints the facet ids and the exact
    values), `--min`/`--max` for a budget. Read every page (`--pages all`) while `pages`
    is small, about 5; past that, narrow further instead of paging on.
-3. **Order.** `--sort cheapest` orders the collected rows locally; the site's own sort
-   is off limits headless (below).
-4. **Stock and detail.** Open each candidate that could win in the browser and run the
-   reader: price, earlier price, `stock` (where and by when), `stock_qty` (how many,
-   and whether at the supplier), `sold_out`, condition, warranty.
-5. **Pickup**, when the user wants to collect in person: `stock` on the product page
-   names the stores holding it. The user lives in **Praha-Háje (PSČ 149 00)**, two metro
-   stops from the **Praha 4 Chodov** head-office store; to list only what Chodov holds,
+3. **Order and stock.** `--sort cheapest` (or `priciest`, `newest`, `discount`) for the
+   order the user cares about, `--stock` for where and by when: `stock` (headline),
+   `stock_qty` (how many, and whether at the supplier).
+4. **Pickup**, when the user wants to collect in person: `stores <code>` for each
+   candidate. The user lives in **Praha-Háje (PSČ 149 00)**, two metro stops from the
+   **Praha 4 Chodov** head-office store; to list only what Chodov holds,
    `--filter "pn6227=Praha 4-Chodov"`.
-6. **Report** name, price, earlier price when discounted, stock line with delivery date
+5. **Price check**, when the user asks whether a price is good or a discount real:
+   `history <product URL>`.
+6. **Detail.** For the product you recommend, read warranty and the sale note in the
+   browser.
+7. **Report** name, price, earlier price when discounted, stock line with delivery date
    or store, condition with warranty, order code, and URL.
 
-**Done when** each product presented has a browser detail read behind it, and each
-listing either reached its last page or says how many it left unread.
+**Done when** each product presented has its stock read, each recommended one its
+browser detail, and each listing either reached its last page or says how many it left
+unread.
 
 ## Traps
 
-- **robots.txt disallows `sort=`,** `/ajax/`, `/order/` and the price-history endpoint.
-  Keep the script within that: it sorts locally and never sends `sort=`. In the browser,
-  clicking a sort tab or opening the price history is what a shopper does.
+- **An exact order code as the search term redirects to the product page,** and so to
+  the bot check: the script stops with "bot check". Find the product by name, or `list`
+  its category with `--q`.
 - **Filters on the wrong URL are ignored silently.** `EXPT`, `pn…[]`, `fPF` and `fPT` only
   work on the `+fc<id>/` form of a category; on `+c<id>/` the count stays at the category
   total. The script converts; a hand-built URL has to.
@@ -89,6 +99,8 @@ listing either reached its last page or says how many it left unread.
   and `Repasovaný` items have their own code, price and stock. Look for them
   (`--filter pn10658=Rozbaleno`) before saying something is sold out, and say which one
   you are quoting.
+- **`Ihned na N prodejnách` counts every store, Chodov or not.** A product "on the
+  shelf in 1 store" may be in Nupaky only; `stores` names it.
 - **No star ratings.** Mironet shows no review scores; the **Poradna** tab is a Q&A
   forum. For a rating, take it from zbozi.cz or the maker.
 - **Black Friday and similar badges** come and go with the season; read prices from the

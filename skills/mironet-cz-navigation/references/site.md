@@ -1,6 +1,6 @@
 # mironet.cz site mechanics
 
-Observed on the live site, verified 2026-12-05. Re-check anything that stops behaving and
+Observed on the live site, verified 2026-12-08. Re-check anything that stops behaving and
 update this file when it moves.
 
 ## Access
@@ -11,14 +11,11 @@ update this file when it moves.
   `/altcha/verify?ctx=…`, a "Ověřte, že nejste robot" page (an ALTCHA proof-of-work
   check). A real browser (playwright-cli, headless included) got the product page with no
   check. This skill reads products only in a browser and does not script past the check.
-- **Stock is not in the HTML.** Every card and product page has an empty
-  `div.skladovost[rel="<code>|<id>|<price>|item|…"]`; the page's JavaScript fills it from
-  `sklad.mironet.cz/jtd_axstoreShort.php`. Read stock from a rendered tab.
-- `robots.txt` (`User-agent: *`, the same rules for Claude agents): disallows `/ajax/`,
-  `/order/` (store detail pop-ups), `/user/`, `/podpora/`,
-  `/productdetail/historyprice` (price history), `/productlist/remember`, and **any
-  `sort=` parameter**. Search, categories, product pages and the `PgID`, `EXPT`, `pn…[]`,
-  `fPF`/`fPT` parameters are allowed.
+  A search whose term is an exact order code redirects to the product page, so it lands
+  on the check too.
+- **Stock is not in the HTML** but its service answers plain HTTP (below).
+- robots.txt is ignored by the user's choice; `sort=`, `/order/` and the price history
+  are used like any other URL.
 - Cookie bar on first browser visit: **Odmítnout vše** (decline all), **Rozumím** (agree).
 
 ## URLs
@@ -65,9 +62,9 @@ Filters and `EXPT` apply only on the `+fc<id>/` URL form; on `+c<id>/` they are 
 without an error (the count stays the category total). In the browser, the page applies
 them through `/Ajax/axfilter`.
 
-Sort tabs (`#sort-tabs li[data-sort]`): 0 Top (default), 1 Nejlevnější, 2 Nejdražší, then
-more (5 = Dle slevy). They set `sort=<n>`, which robots.txt disallows: sort locally
-headless, or click the tab in a browser.
+Sort tabs (`#sort-tabs li[data-sort]`): 0 Top (default), 1 Nejlevnější, 2 Nejdražší,
+3 A-Z, 6 Nejnovější, 5 Dle slevy. They set `sort=<n>`, which works on plain HTTP on
+search, `+c<id>/` and `+fc<id>/` alike, combines with filters, and holds across `PgID`.
 
 ## Listing markup
 
@@ -86,13 +83,45 @@ Each card repeats its markup for desktop and mobile layouts (`.item-large-screen
 `.item-mobile`); select inside one of them or deduplicate. "Nejžádanější produkty" is a
 best-seller strip outside `#productContainer`.
 
+## Stock service
+
+Every card and product page has an empty
+`div.skladovost.skladovost_<id>[rel="<code>|<id>|<price w/o VAT>|item|<id+1>"]`. The page
+POSTs the rels of all cards at once, form-encoded, to
+`https://sklad.mironet.cz/jtd_axstoreShort.php` with `x=<rel>##<rel>…&lg=1`. The answer
+is JSON: `html` is JavaScript, one
+`jQuery('.skladovost_<id>.skladovost_item').html("<escaped HTML>")` per product carrying
+the stock lines below, and `json` is `{<id>: {soldout: 0|1, code}}`. No cookie or
+Referer needed.
+
+Per store (the "Kdy zboží dostanu?" pop-up behind a stock line):
+
+- `GET /order/storedetail?id=<code>&type=info`: HTML with `div.prodejna` per store,
+  name in `.nazev_cena b`, an empty `div.pobockasklad_<store id>` slot (Praha 4 Chodov
+  is `23`, Praha 8 Invalidovna `31`, Nupaky `4`).
+- `GET https://sklad.mironet.cz/jtd_axstoreFillAll.php?item[<code>]=1`: JSON whose
+  `html` is JavaScript filling those slots,
+  `jQuery('.pobockasklad_23').html('<span class="dodani1">1 ks - ihned</span>')`;
+  `dodani1` marks on the shelf now, otherwise a day (`zítra`, `pozítří`, `11. 12.`).
+  Ids it fills that the pop-up does not name (`1`, `1010`, …) are skipped.
+
+## Price history
+
+The **Transparentní historie ceny** button on the product page opens
+`/Productdetail/HistoryPrice/<dp id>` (a frame with buttons) and loads
+`GET /Productdetail/axHistoryPrice/<dp id>/<0 = 30 days | 1 = 180 days>`: JSON
+`{"20261108": {"date": "8. 11. 2026", "price": 3490}, …}`, one entry per day the price
+changed. It answers **400** unless the request carries `X-Requested-With: XMLHttpRequest`
+and a `Referer` that is a product URL (`…+dp<id>/`), as the page's own request does.
+`<dp id>` is the number in the product URL.
+
 ## Stock lines
 
-Rendered `.skladovost` holds up to three lines:
+The rendered `.skladovost` holds up to three lines:
 
 | Class | Holds | Examples |
 |---|---|---|
-| `.sklad1` | headline: where and when | `Doručíme - 10. 12.`, `Skladem na 2 prodejnách nebo u Vás doma - 8. 12.`, on product pages the stores by name: `Skladem - centrála Praha 4 (metro Chodov), Nupaky (Praha východ), Plzeň, Kladno nebo u Vás doma - 8. 12.` |
+| `.sklad1` | headline: where and when | `Doručíme - 10. 12.`, `Ihned na 2 prodejnách nebo u Vás doma - zítra`, on product pages the stores by name: `Skladem - centrála Praha 4 (metro Chodov), Nupaky (Praha východ), Plzeň, Kladno nebo u Vás doma - 8. 12.` |
 | `.sklad6` | quantity and source | `Skladem 5+ kusů`, `Skladem 1 kus`, `Skladem u dodavatele 4 kusy` |
 | `.sklad4` | short form of sklad1 | `Skladem`, `Doručíme - 10. 12.` |
 
@@ -134,7 +163,10 @@ The one Rozbaleno item checked carried the full 24-month warranty.
 |-------|---------|
 | Hledaný výraz / Hledat | Search term / Search |
 | Odmítnout vše / Rozumím | Decline all / I agree (cookies) |
-| Top / Nejlevnější / Nejdražší / Dle slevy | Default / Cheapest / Most expensive / By discount |
+| Top / Nejlevnější / Nejdražší / Nejnovější / Dle slevy | Default / Cheapest / Most expensive / Newest / By discount |
+| Ihned na N prodejnách | On the shelf now in N stores |
+| Kdy zboží dostanu? | When will I get it? (store pop-up) |
+| Transparentní historie ceny | Price history |
 | Skladem | In stock |
 | u dodavatele | at the supplier (longer delivery) |
 | Doručíme - 10. 12. | We deliver on 10 Dec |

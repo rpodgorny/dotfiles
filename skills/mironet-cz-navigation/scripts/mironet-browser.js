@@ -1,5 +1,5 @@
 // In-browser mironet.cz reader for what the headless script cannot get: product detail
-// and stock. Navigate the tab to a product or listing page first, wait for the stock lines
+// (warranty, sale note, P/N). Navigate the tab to a product or listing page first, wait for the stock lines
 // to fill in (a second or two), then pass this whole function to the browser tool's
 // "evaluate in page" call. It reads the rendered page, so it needs no URLs.
 //   product page (…+dp<id>/): one detail object
